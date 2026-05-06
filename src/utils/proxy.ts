@@ -28,7 +28,10 @@ export function proxyUrl(localPath: string): string {
 }
 
 function shouldPersistResponse(url: string): boolean {
-  return typeof url === 'string' && (url.startsWith('/api/') || url.includes('/api/'));
+  if (typeof url !== 'string') return false;
+  // RSS feeds change frequently — never persist stale XML
+  if (url.includes('/api/rss-proxy')) return false;
+  return url.startsWith('/api/') || url.includes('/api/');
 }
 
 function buildResponseCacheKey(url: string): string {

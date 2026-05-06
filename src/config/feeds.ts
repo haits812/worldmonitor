@@ -890,8 +890,67 @@ const FINANCE_FEEDS: Record<string, Feed[]> = {
   ],
 };
 
+// ============================================
+// JAPAN VARIANT FEEDS
+// ============================================
+const JAPAN_FEEDS: Record<string, Feed[]> = {
+  general: [
+    { name: 'NHK ニュース', url: rss('https://www3.nhk.or.jp/rss/news/cat0.xml') },
+    { name: '朝日新聞', url: rss('https://www.asahi.com/rss/asahi/newsheadlines.rdf') },
+    { name: '毎日新聞', url: rss('https://mainichi.jp/rss/etc/mainichi-flash.rss') },
+    { name: '読売新聞', url: rss('https://news.google.com/rss/search?q=site:yomiuri.co.jp+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '共同通信', url: rss('https://news.google.com/rss/search?q=site:47news.jp+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '産経新聞', url: rss('https://news.google.com/rss/search?q=site:sankei.com+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '時事通信', url: rss('https://news.google.com/rss/search?q=site:jiji.com+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: 'TBS NEWS DIG', url: rss('https://newsdig.tbs.co.jp/rss/all.xml') },
+  ],
+  politics: [
+    { name: 'NHK 政治', url: rss('https://www3.nhk.or.jp/rss/news/cat4.xml') },
+    { name: '政治ニュース', url: rss('https://news.google.com/rss/search?q=国会+OR+内閣+OR+選挙+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '外交ニュース', url: rss('https://news.google.com/rss/search?q=外交+OR+日米+OR+日中+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+  ],
+  economy: [
+    { name: '日経', url: rss('https://news.google.com/rss/search?q=site:nikkei.com+経済+OR+株+OR+為替+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: 'ロイター日本語', url: rss('https://news.google.com/rss/search?q=site:jp.reuters.com+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '日銀・金融', url: rss('https://news.google.com/rss/search?q=日銀+OR+金融政策+OR+円安+OR+円高+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '株式市場', url: rss('https://news.google.com/rss/search?q=日経平均+OR+TOPIX+OR+東証+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+  ],
+  tech: [
+    { name: 'ITmedia', url: rss('https://rss.itmedia.co.jp/rss/2.0/itmedia_all.xml') },
+    { name: 'CNET Japan', url: rss('https://news.google.com/rss/search?q=site:japan.cnet.com+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: 'Impress Watch', url: rss('https://www.watch.impress.co.jp/data/rss/1.0/ipw/feed.rdf') },
+    { name: 'GIGAZINE', url: rss('https://gigazine.net/news/rss_2.0/') },
+    { name: 'Publickey', url: rss('https://www.publickey1.jp/atom.xml') },
+    { name: 'ASCII.jp', url: rss('https://ascii.jp/rss.xml') },
+  ],
+  ai: [
+    { name: '生成AIニュース', url: rss('https://news.google.com/rss/search?q=生成AI+OR+ChatGPT+OR+Claude+OR+Gemini+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: 'LLM・大規模言語モデル', url: rss('https://news.google.com/rss/search?q=LLM+OR+大規模言語モデル+OR+OpenAI+OR+Anthropic+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: 'AI活用', url: rss('https://news.google.com/rss/search?q=AI活用+OR+AI導入+OR+AI規制+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: 'Ledge.ai', url: rss('https://news.google.com/rss/search?q=site:ledge.ai+when:7d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '日経クロステック AI', url: rss('https://news.google.com/rss/search?q=site:xtech.nikkei.com+AI+when:3d&hl=ja&gl=JP&ceid=JP:ja') },
+  ],
+  disaster: [
+    { name: '地震速報', url: rss('https://news.google.com/rss/search?q=地震+震度+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '台風・気象', url: rss('https://news.google.com/rss/search?q=台風+OR+大雨+OR+暴風+OR+気象警報+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '防災', url: rss('https://news.google.com/rss/search?q=防災+OR+避難+OR+災害+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+    { name: '火山情報', url: rss('https://news.google.com/rss/search?q=火山+噴火+OR+噴火警戒+when:3d&hl=ja&gl=JP&ceid=JP:ja') },
+  ],
+  society: [
+    { name: 'NHK 社会', url: rss('https://www3.nhk.or.jp/rss/news/cat1.xml') },
+    { name: '事件・事故', url: rss('https://news.google.com/rss/search?q=事件+OR+事故+OR+逮捕+when:1d&hl=ja&gl=JP&ceid=JP:ja') },
+  ],
+  sports: [
+    { name: 'スポーツ', url: rss('https://www3.nhk.or.jp/rss/news/cat7.xml') },
+  ],
+  science: [
+    { name: 'NHK 科学', url: rss('https://www3.nhk.or.jp/rss/news/cat5.xml') },
+    { name: '宇宙・科学', url: rss('https://news.google.com/rss/search?q=JAXA+OR+宇宙+OR+科学+when:3d&hl=ja&gl=JP&ceid=JP:ja') },
+  ],
+};
+
 // Variant-aware exports
-export const FEEDS = SITE_VARIANT === 'tech' ? TECH_FEEDS : SITE_VARIANT === 'finance' ? FINANCE_FEEDS : FULL_FEEDS;
+export const FEEDS = SITE_VARIANT === 'japan' ? JAPAN_FEEDS : SITE_VARIANT === 'tech' ? TECH_FEEDS : SITE_VARIANT === 'finance' ? FINANCE_FEEDS : FULL_FEEDS;
 
 export const INTEL_SOURCES: Feed[] = [
   // Defense & Security (Tier 1)

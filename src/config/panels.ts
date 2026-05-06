@@ -368,11 +368,79 @@ const FINANCE_MOBILE_MAP_LAYERS: MapLayers = {
 };
 
 // ============================================
+// JAPAN VARIANT
+// ============================================
+const JAPAN_PANELS: Record<string, PanelConfig> = {
+  map: { name: '日本マップ', enabled: true, priority: 1 },
+  'live-news': { name: 'ライブニュース', enabled: true, priority: 1 },
+  'live-webcams': { name: 'ライブカメラ', enabled: true, priority: 1 },
+  insights: { name: 'AIインサイト', enabled: true, priority: 1 },
+  general: { name: '総合ニュース', enabled: true, priority: 1 },
+  politics: { name: '政治', enabled: true, priority: 1 },
+  economy: { name: '経済・マーケット', enabled: true, priority: 1 },
+  disaster: { name: '防災・気象', enabled: true, priority: 1 },
+  tech: { name: 'テクノロジー', enabled: true, priority: 1 },
+  ai: { name: 'AI・生成AI', enabled: true, priority: 1 },
+  society: { name: '社会', enabled: true, priority: 2 },
+  sports: { name: 'スポーツ', enabled: true, priority: 2 },
+  science: { name: '科学・宇宙', enabled: true, priority: 2 },
+  'jma-weather': { name: '天気予報', enabled: true, priority: 1 },
+  'train-delays': { name: '鉄道運行', enabled: true, priority: 1 },
+  monitors: { name: 'マイモニター', enabled: true, priority: 2 },
+};
+
+const JAPAN_MAP_LAYERS: MapLayers = {
+  conflicts: false,
+  bases: false,
+  cables: true,
+  pipelines: false,
+  hotspots: false,
+  ais: false,
+  nuclear: true,
+  irradiators: false,
+  sanctions: false,
+  weather: true,
+  economic: true,
+  waterways: false,
+  outages: true,
+  cyberThreats: false,
+  datacenters: true,
+  protests: false,
+  flights: false,
+  military: false,
+  natural: true,
+  spaceports: false,
+  minerals: false,
+  fires: true,
+  ucdpEvents: false,
+  displacement: false,
+  climate: true,
+  startupHubs: false,
+  cloudRegions: false,
+  accelerators: false,
+  techHQs: false,
+  techEvents: false,
+  stockExchanges: false,
+  financialCenters: false,
+  centralBanks: false,
+  commodityHubs: false,
+  gulfInvestments: false,
+};
+
+const JAPAN_MOBILE_MAP_LAYERS: MapLayers = {
+  ...JAPAN_MAP_LAYERS,
+  cables: false,
+  datacenters: false,
+  fires: false,
+  climate: false,
+};
+
+// ============================================
 // VARIANT-AWARE EXPORTS
 // ============================================
-export const DEFAULT_PANELS = SITE_VARIANT === 'tech' ? TECH_PANELS : SITE_VARIANT === 'finance' ? FINANCE_PANELS : FULL_PANELS;
-export const DEFAULT_MAP_LAYERS = SITE_VARIANT === 'tech' ? TECH_MAP_LAYERS : SITE_VARIANT === 'finance' ? FINANCE_MAP_LAYERS : FULL_MAP_LAYERS;
-export const MOBILE_DEFAULT_MAP_LAYERS = SITE_VARIANT === 'tech' ? TECH_MOBILE_MAP_LAYERS : SITE_VARIANT === 'finance' ? FINANCE_MOBILE_MAP_LAYERS : FULL_MOBILE_MAP_LAYERS;
+export const DEFAULT_PANELS = SITE_VARIANT === 'japan' ? JAPAN_PANELS : SITE_VARIANT === 'tech' ? TECH_PANELS : SITE_VARIANT === 'finance' ? FINANCE_PANELS : FULL_PANELS;
+export const DEFAULT_MAP_LAYERS = SITE_VARIANT === 'japan' ? JAPAN_MAP_LAYERS : SITE_VARIANT === 'tech' ? TECH_MAP_LAYERS : SITE_VARIANT === 'finance' ? FINANCE_MAP_LAYERS : FULL_MAP_LAYERS;
+export const MOBILE_DEFAULT_MAP_LAYERS = SITE_VARIANT === 'japan' ? JAPAN_MOBILE_MAP_LAYERS : SITE_VARIANT === 'tech' ? TECH_MOBILE_MAP_LAYERS : SITE_VARIANT === 'finance' ? FINANCE_MOBILE_MAP_LAYERS : FULL_MOBILE_MAP_LAYERS;
 
 // Monitor palette — fixed category colors persisted to localStorage (not theme-dependent)
 export const MONITOR_COLORS = [

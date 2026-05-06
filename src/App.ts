@@ -37,7 +37,6 @@ import { enrichEventsWithExposure } from '@/services/population-exposure';
 import { buildMapUrl, debounce, loadFromStorage, parseMapUrlState, saveToStorage, ExportPanel, getCircuitBreakerCooldownInfo, isMobileDevice, setTheme, getCurrentTheme } from '@/utils';
 import { reverseGeocode } from '@/utils/reverse-geocode';
 import { CountryBriefPage } from '@/components/CountryBriefPage';
-import { maybeShowDownloadBanner } from '@/components/DownloadBanner';
 import { mountCommunityWidget } from '@/components/CommunityWidget';
 import { CountryTimeline, type TimelineEvent } from '@/components/CountryTimeline';
 import { escapeHtml } from '@/utils/sanitize';
@@ -99,6 +98,10 @@ import { TECH_HQS, ACCELERATORS } from '@/config/tech-geo';
 import { STOCK_EXCHANGES, FINANCIAL_CENTERS, CENTRAL_BANKS, COMMODITY_HUBS } from '@/config/finance-geo';
 import { isDesktopRuntime } from '@/services/runtime';
 import { isFeatureAvailable } from '@/services/runtime-config';
+import { JapanWeatherPanel } from '@/components/JapanWeatherPanel';
+import { TrainDelaysPanel } from '@/components/TrainDelaysPanel';
+import { fetchJmaEarthquakes } from '@/services/jma-earthquakes';
+import { fetchAllCitiesWeather } from '@/services/jma-weather';
 import { invokeTauri } from '@/services/tauri-bridge';
 import { getCountryAtCoordinates, hasCountryGeometry, isCoordinateInCountry, preloadCountryGeometry } from '@/services/country-geometry';
 import { initI18n, t, changeLanguage } from '@/services/i18n';
@@ -626,8 +629,25 @@ export class App {
   private startHeaderClock(): void {
     const el = document.getElementById('headerClock');
     if (!el) return;
+    const useJST = SITE_VARIANT === 'japan';
     const tick = () => {
-      el.textContent = new Date().toUTCString().replace('GMT', 'UTC');
+      if (useJST) {
+        const now = new Date();
+        const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+        const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+        const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+                        'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+        const day = days[jst.getUTCDay()];
+        const dd = String(jst.getUTCDate()).padStart(2, '0');
+        const mon = months[jst.getUTCMonth()];
+        const yyyy = jst.getUTCFullYear();
+        const hh = String(jst.getUTCHours()).padStart(2, '0');
+        const mm = String(jst.getUTCMinutes()).padStart(2, '0');
+        const ss = String(jst.getUTCSeconds()).padStart(2, '0');
+        el.textContent = `${day}, ${dd} ${mon} ${yyyy} ${hh}:${mm}:${ss} JST`;
+      } else {
+        el.textContent = new Date().toUTCString().replace('GMT', 'UTC');
+      }
     };
     tick();
     this.clockIntervalId = setInterval(tick, 1000);
@@ -1805,41 +1825,31 @@ export class App {
       <div class="header">
         <div class="header-left">
           <div class="variant-switcher">
-            <a href="${this.isDesktopApp ? '#' : (SITE_VARIANT === 'full' ? '#' : 'https://worldmonitor.app')}"
-               class="variant-option ${SITE_VARIANT === 'full' ? 'active' : ''}"
-               data-variant="full"
-               ${!this.isDesktopApp && SITE_VARIANT !== 'full' ? 'target="_blank" rel="noopener"' : ''}
-               title="${t('header.world')}${SITE_VARIANT === 'full' ? ` ${t('common.currentVariant')}` : ''}">
-              <span class="variant-icon">🌍</span>
-              <span class="variant-label">${t('header.world')}</span>
-            </a>
+            <button type="button"
+               class="variant-option ${SITE_VARIANT === 'japan' ? 'active' : ''}"
+               data-variant="japan"
+               title="国内${SITE_VARIANT === 'japan' ? ` ${t('common.currentVariant')}` : ''}">
+              <span class="variant-icon">🇯🇵</span>
+              <span class="variant-label">国内</span>
+            </button>
             <span class="variant-divider"></span>
-            <a href="${this.isDesktopApp ? '#' : (SITE_VARIANT === 'tech' ? '#' : 'https://tech.worldmonitor.app')}"
+            <button type="button"
                class="variant-option ${SITE_VARIANT === 'tech' ? 'active' : ''}"
                data-variant="tech"
-               ${!this.isDesktopApp && SITE_VARIANT !== 'tech' ? 'target="_blank" rel="noopener"' : ''}
                title="${t('header.tech')}${SITE_VARIANT === 'tech' ? ` ${t('common.currentVariant')}` : ''}">
               <span class="variant-icon">💻</span>
               <span class="variant-label">${t('header.tech')}</span>
-            </a>
+            </button>
             <span class="variant-divider"></span>
-            <a href="${this.isDesktopApp ? '#' : (SITE_VARIANT === 'finance' ? '#' : 'https://finance.worldmonitor.app')}"
+            <button type="button"
                class="variant-option ${SITE_VARIANT === 'finance' ? 'active' : ''}"
                data-variant="finance"
-               ${!this.isDesktopApp && SITE_VARIANT !== 'finance' ? 'target="_blank" rel="noopener"' : ''}
                title="${t('header.finance')}${SITE_VARIANT === 'finance' ? ` ${t('common.currentVariant')}` : ''}">
               <span class="variant-icon">📈</span>
               <span class="variant-label">${t('header.finance')}</span>
-            </a>
+            </button>
           </div>
           <span class="logo">MONITOR</span><span class="version">v${__APP_VERSION__}</span>${BETA_MODE ? '<span class="beta-badge">BETA</span>' : ''}
-          <a href="https://x.com/eliehabib" target="_blank" rel="noopener" class="credit-link">
-            <svg class="x-logo" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-            <span class="credit-text">@eliehabib</span>
-          </a>
-          <a href="https://github.com/koala73/worldmonitor" target="_blank" rel="noopener" class="github-link" title="${t('header.viewOnGitHub')}">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-          </a>
           <div class="status-indicator">
             <span class="status-dot"></span>
             <span>${t('header.live')}</span>
@@ -1854,6 +1864,7 @@ export class App {
               <option value="latam">${t('components.deckgl.views.latam')}</option>
               <option value="africa">${t('components.deckgl.views.africa')}</option>
               <option value="oceania">${t('components.deckgl.views.oceania')}</option>
+              <option value="japan">Japan</option>
             </select>
           </div>
         </div>
@@ -1874,7 +1885,7 @@ export class App {
         <div class="map-section" id="mapSection">
           <div class="panel-header">
             <div class="panel-header-left">
-              <span class="panel-title">${SITE_VARIANT === 'tech' ? t('panels.techMap') : t('panels.map')}</span>
+              <span class="panel-title">${SITE_VARIANT === 'tech' ? t('panels.techMap') : SITE_VARIANT === 'japan' ? t('panels.japanMap') : t('panels.map')}</span>
             </div>
             <span class="header-clock" id="headerClock"></span>
             <button class="map-pin-btn" id="mapPinBtn" title="${t('header.pinMap')}">
@@ -2067,7 +2078,7 @@ export class App {
     this.map = new MapContainer(mapContainer, {
       zoom: this.isMobile ? 2.5 : 1.0,
       pan: { x: 0, y: 0 },  // Centered view to show full world
-      view: this.isMobile ? 'mena' : 'global',
+      view: SITE_VARIANT === 'japan' ? 'japan' : this.isMobile ? 'mena' : 'global',
       layers: this.mapLayers,
       timeRange: '7d',
     });
@@ -2306,6 +2317,15 @@ export class App {
 
       const populationExposurePanel = new PopulationExposurePanel();
       this.panels['population-exposure'] = populationExposurePanel;
+    }
+
+    // Japan-only panels
+    if (SITE_VARIANT === 'japan') {
+      const japanWeatherPanel = new JapanWeatherPanel();
+      this.panels['jma-weather'] = japanWeatherPanel;
+
+      const trainDelaysPanel = new TrainDelaysPanel();
+      this.panels['train-delays'] = trainDelaysPanel;
     }
 
     // GCC Investments Panel (finance variant)
@@ -2634,19 +2654,19 @@ export class App {
     // Sources modal
     this.setupSourcesModal();
 
-    // Variant switcher: switch variant locally on desktop (reload with new config)
-    if (this.isDesktopApp) {
-      this.container.querySelectorAll<HTMLAnchorElement>('.variant-option').forEach(link => {
-        link.addEventListener('click', (e) => {
-          const variant = link.dataset.variant;
-          if (variant && variant !== SITE_VARIANT) {
-            e.preventDefault();
-            localStorage.setItem('worldmonitor-variant', variant);
-            window.location.reload();
-          }
-        });
+    // Variant switcher: switch variant locally (reload with new config)
+    this.container.querySelectorAll<HTMLButtonElement>('.variant-option').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const variant = btn.dataset.variant;
+        if (variant && variant !== SITE_VARIANT) {
+          localStorage.setItem('worldmonitor-variant', variant);
+          // Signal host to reload (Electron webview blocks window.location changes)
+          console.log('[wm-variant-reload]');
+          // Fallback for regular browser
+          try { window.location.reload(); } catch { /* webview may block */ }
+        }
       });
-    }
+    });
 
     // Fullscreen toggle
     const fullscreenBtn = document.getElementById('fullscreenBtn');
@@ -3112,6 +3132,11 @@ export class App {
       tasks.push({ name: 'techReadiness', task: runGuarded('techReadiness', () => (this.panels['tech-readiness'] as TechReadinessPanel)?.refresh()) });
     }
 
+    // Japan variant: load weather forecast for JapanWeatherPanel
+    if (SITE_VARIANT === 'japan') {
+      tasks.push({ name: 'jmaWeather', task: runGuarded('jmaWeather', () => this.loadJapanWeather()) });
+    }
+
     // Use allSettled to ensure all tasks complete and search index always updates
     const results = await Promise.allSettled(tasks.map(t => t.task));
 
@@ -3445,7 +3470,7 @@ export class App {
 
     this.allNews = collectedNews;
     this.initialLoadComplete = true;
-    maybeShowDownloadBanner();
+    // maybeShowDownloadBanner(); — disabled for DeckPilot
     mountCommunityWidget();
     // Temporal baseline: report news volume
     updateAndCheck([
@@ -3578,25 +3603,43 @@ export class App {
   }
 
   private async loadNatural(): Promise<void> {
-    // Load both USGS earthquakes and NASA EONET natural events in parallel
-    const [earthquakeResult, eonetResult] = await Promise.allSettled([
+    // Load USGS earthquakes, NASA EONET, and JMA earthquakes (Japan variant) in parallel
+    const tasks: Promise<unknown>[] = [
       fetchEarthquakes(),
       fetchNaturalEvents(30),
-    ]);
+    ];
+    if (SITE_VARIANT === 'japan') {
+      tasks.push(fetchJmaEarthquakes());
+    }
+    const results = await Promise.allSettled(tasks);
+    const earthquakeResult = results[0] as PromiseSettledResult<import('@/types').Earthquake[]>;
+    const eonetResult = results[1] as PromiseSettledResult<import('@/types').NaturalEvent[]>;
 
-    // Handle earthquakes (USGS)
+    // Handle earthquakes (USGS + JMA merge)
+    let allEarthquakes: import('@/types').Earthquake[] = [];
     if (earthquakeResult.status === 'fulfilled') {
-      this.intelligenceCache.earthquakes = earthquakeResult.value;
-      this.map?.setEarthquakes(earthquakeResult.value);
-      ingestEarthquakes(earthquakeResult.value);
+      allEarthquakes = earthquakeResult.value;
       this.statusPanel?.updateApi('USGS', { status: 'ok' });
       dataFreshness.recordUpdate('usgs', earthquakeResult.value.length);
     } else {
-      this.intelligenceCache.earthquakes = [];
-      this.map?.setEarthquakes([]);
       this.statusPanel?.updateApi('USGS', { status: 'error' });
       dataFreshness.recordError('usgs', String(earthquakeResult.reason));
     }
+
+    // Merge JMA earthquakes for Japan variant
+    if (SITE_VARIANT === 'japan' && results[2]) {
+      const jmaResult = results[2] as PromiseSettledResult<import('@/types').Earthquake[]>;
+      if (jmaResult.status === 'fulfilled') {
+        // Deduplicate by id
+        const existingIds = new Set(allEarthquakes.map(e => e.id));
+        const jmaUnique = jmaResult.value.filter(e => !existingIds.has(e.id));
+        allEarthquakes = [...allEarthquakes, ...jmaUnique];
+      }
+    }
+
+    this.intelligenceCache.earthquakes = allEarthquakes;
+    this.map?.setEarthquakes(allEarthquakes);
+    if (allEarthquakes.length > 0) ingestEarthquakes(allEarthquakes);
 
     // Handle natural events (EONET - storms, fires, volcanoes, etc.)
     if (eonetResult.status === 'fulfilled') {
@@ -3613,9 +3656,21 @@ export class App {
     }
 
     // Set layer ready based on combined data
-    const hasEarthquakes = earthquakeResult.status === 'fulfilled' && earthquakeResult.value.length > 0;
+    const hasEarthquakes = allEarthquakes.length > 0;
     const hasEonet = eonetResult.status === 'fulfilled' && eonetResult.value.length > 0;
     this.map?.setLayerReady('natural', hasEarthquakes || hasEonet);
+  }
+
+  private async loadJapanWeather(): Promise<void> {
+    try {
+      const weatherData = await fetchAllCitiesWeather();
+      const panel = this.panels['jma-weather'] as JapanWeatherPanel | undefined;
+      if (panel && weatherData.length > 0) {
+        panel.updateWeather(weatherData);
+      }
+    } catch (e) {
+      console.error('[App] Japan weather load failed:', e);
+    }
   }
 
   private async loadTechEvents(): Promise<void> {
@@ -4536,5 +4591,10 @@ export class App {
       this.cyberThreatsCache = null;
       return this.loadCyberThreats();
     }, 10 * 60 * 1000, () => CYBER_LAYER_ENABLED && this.mapLayers.cyberThreats);
+
+    // Japan variant: refresh weather forecast every 30 minutes
+    if (SITE_VARIANT === 'japan') {
+      this.scheduleRefresh('jmaWeather', () => this.loadJapanWeather(), 30 * 60 * 1000);
+    }
   }
 }

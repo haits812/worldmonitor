@@ -72,6 +72,7 @@
     "liveNews": "Live News",
     "markets": "Markets",
     "map": "Global Situation",
+    "japanMap": "Japan Situation",
     "techMap": "Global Tech",
     "techHubs": "Hot Tech Hubs",
     "status": "System Status",
@@ -128,7 +129,9 @@
     "techReadiness": "Tech Readiness Index",
     "gccInvestments": "GCC Investments",
     "geoHubs": "Geopolitical Hubs",
-    "liveWebcams": "Live Webcams"
+    "liveWebcams": "Live Webcams",
+    "jmaWeather": "Weather Forecast",
+    "trainDelays": "Train Status"
   },
   "modals": {
     "search": {

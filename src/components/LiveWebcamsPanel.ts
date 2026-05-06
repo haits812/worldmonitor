@@ -1,8 +1,9 @@
 import { Panel } from './Panel';
-import { isDesktopRuntime, getRemoteApiBaseUrl } from '@/services/runtime';
+import { SITE_VARIANT } from '../config/variant';
+import { isEmbeddedContext } from '@/services/runtime';
 import { t } from '../services/i18n';
 
-type WebcamRegion = 'middle-east' | 'europe' | 'asia' | 'americas';
+type WebcamRegion = 'middle-east' | 'europe' | 'asia' | 'americas' | 'japan';
 
 interface WebcamFeed {
   id: string;
@@ -38,6 +39,11 @@ const WEBCAM_FEEDS: WebcamFeed[] = [
   { id: 'tokyo', city: 'Tokyo', country: 'Japan', region: 'asia', channelHandle: '@TokyoLiveCam4K', fallbackVideoId: '4pu9sF5Qssw' },
   { id: 'seoul', city: 'Seoul', country: 'South Korea', region: 'asia', channelHandle: '@UNvillage_live', fallbackVideoId: '-JhoMGoAfFc' },
   { id: 'sydney', city: 'Sydney', country: 'Australia', region: 'asia', channelHandle: '@WebcamSydney', fallbackVideoId: '7pcL-0Wo77U' },
+  // Japan — major city cams (IDs validated Feb 2026)
+  { id: 'shibuya', city: '渋谷', country: 'Japan', region: 'japan', channelHandle: '@ANNnewsCH', fallbackVideoId: '8H3nRCFVR6Y' },
+  { id: 'shinjuku', city: '新宿', country: 'Japan', region: 'japan', channelHandle: '@TokyoLiveCam4K', fallbackVideoId: '4pu9sF5Qssw' },
+  { id: 'fuji', city: '富士山', country: 'Japan', region: 'japan', channelHandle: '@FujiyamaNAVI', fallbackVideoId: 'Sv9hcJ3k5h4' },
+  { id: 'osaka', city: '大阪', country: 'Japan', region: 'japan', channelHandle: '@MBSNEWS', fallbackVideoId: 'bzn2QWfOLFY' },
 ];
 
 const MAX_GRID_CELLS = 4;
@@ -48,7 +54,9 @@ type RegionFilter = 'all' | WebcamRegion;
 export class LiveWebcamsPanel extends Panel {
   private viewMode: ViewMode = 'grid';
   private regionFilter: RegionFilter = 'all';
-  private activeFeed: WebcamFeed = WEBCAM_FEEDS[0]!;
+  private activeFeed: WebcamFeed = SITE_VARIANT === 'japan'
+    ? (WEBCAM_FEEDS.find(f => f.region === 'japan') ?? WEBCAM_FEEDS[0]!)
+    : WEBCAM_FEEDS[0]!;
   private toolbar: HTMLElement | null = null;
   private iframes: HTMLIFrameElement[] = [];
   private observer: IntersectionObserver | null = null;
@@ -68,12 +76,17 @@ export class LiveWebcamsPanel extends Panel {
     this.render();
   }
 
+  private static readonly JAPAN_FEEDS = WEBCAM_FEEDS.filter(f => f.region === 'japan');
+
   private get filteredFeeds(): WebcamFeed[] {
+    if (SITE_VARIANT === 'japan') return LiveWebcamsPanel.JAPAN_FEEDS;
     if (this.regionFilter === 'all') return WEBCAM_FEEDS;
     return WEBCAM_FEEDS.filter(f => f.region === this.regionFilter);
   }
 
-  private static readonly ALL_GRID_IDS = ['jerusalem', 'tehran', 'kyiv', 'washington'];
+  private static readonly ALL_GRID_IDS = SITE_VARIANT === 'japan'
+    ? ['shibuya', 'shinjuku', 'fuji', 'osaka']
+    : ['jerusalem', 'tehran', 'kyiv', 'washington'];
 
   private get gridFeeds(): WebcamFeed[] {
     if (this.regionFilter === 'all') {
@@ -91,22 +104,39 @@ export class LiveWebcamsPanel extends Panel {
     const regionGroup = document.createElement('div');
     regionGroup.className = 'webcam-toolbar-group';
 
-    const regions: { key: RegionFilter; label: string }[] = [
-      { key: 'all', label: t('components.webcams.regions.all') },
-      { key: 'middle-east', label: t('components.webcams.regions.mideast') },
-      { key: 'europe', label: t('components.webcams.regions.europe') },
-      { key: 'americas', label: t('components.webcams.regions.americas') },
-      { key: 'asia', label: t('components.webcams.regions.asia') },
-    ];
+    if (SITE_VARIANT === 'japan') {
+      // Japan variant: show city-name tabs instead of region filters
+      LiveWebcamsPanel.JAPAN_FEEDS.forEach(feed => {
+        const btn = document.createElement('button');
+        btn.className = `webcam-region-btn${feed.id === this.activeFeed.id ? ' active' : ''}`;
+        btn.dataset.feedId = feed.id;
+        btn.textContent = feed.city;
+        btn.addEventListener('click', () => {
+          this.activeFeed = feed;
+          regionGroup.querySelectorAll('.webcam-region-btn').forEach(b =>
+            (b as HTMLElement).classList.toggle('active', (b as HTMLElement).dataset.feedId === feed.id));
+          this.setViewMode('single');
+        });
+        regionGroup.appendChild(btn);
+      });
+    } else {
+      const regions: { key: RegionFilter; label: string }[] = [
+        { key: 'all', label: t('components.webcams.regions.all') },
+        { key: 'middle-east', label: t('components.webcams.regions.mideast') },
+        { key: 'europe', label: t('components.webcams.regions.europe') },
+        { key: 'americas', label: t('components.webcams.regions.americas') },
+        { key: 'asia', label: t('components.webcams.regions.asia') },
+      ];
 
-    regions.forEach(({ key, label }) => {
-      const btn = document.createElement('button');
-      btn.className = `webcam-region-btn${key === this.regionFilter ? ' active' : ''}`;
-      btn.dataset.region = key;
-      btn.textContent = label;
-      btn.addEventListener('click', () => this.setRegionFilter(key));
-      regionGroup.appendChild(btn);
-    });
+      regions.forEach(({ key, label }) => {
+        const btn = document.createElement('button');
+        btn.className = `webcam-region-btn${key === this.regionFilter ? ' active' : ''}`;
+        btn.dataset.region = key;
+        btn.textContent = label;
+        btn.addEventListener('click', () => this.setRegionFilter(key));
+        regionGroup.appendChild(btn);
+      });
+    }
 
     const viewGroup = document.createElement('div');
     viewGroup.className = 'webcam-toolbar-group';
@@ -156,14 +186,15 @@ export class LiveWebcamsPanel extends Panel {
   }
 
   private buildEmbedUrl(videoId: string): string {
-    if (isDesktopRuntime()) {
-      const remoteBase = getRemoteApiBaseUrl();
+    if (isEmbeddedContext()) {
+      // Use local /api/youtube/embed (Vite dev middleware) instead of remote
+      // cloud bridge — the remote server blocks cross-origin iframe embedding.
       const params = new URLSearchParams({
         videoId,
         autoplay: '1',
         mute: '1',
       });
-      return `${remoteBase}/api/youtube/embed?${params.toString()}`;
+      return `/api/youtube/embed?${params.toString()}`;
     }
     return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=1&controls=0&modestbranding=1&playsinline=1&rel=0`;
   }
@@ -177,7 +208,7 @@ export class LiveWebcamsPanel extends Panel {
     iframe.allowFullscreen = true;
     iframe.referrerPolicy = 'strict-origin-when-cross-origin';
     iframe.setAttribute('loading', 'lazy');
-    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-forms allow-popups');
     return iframe;
   }
 

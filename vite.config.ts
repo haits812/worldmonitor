@@ -156,13 +156,129 @@ function htmlVariantPlugin(): Plugin {
   };
 }
 
-function polymarketPlugin(): Plugin {
+function apiMiddlewarePlugin(): Plugin {
+  // --- Polymarket config ---
   const GAMMA_BASE = 'https://gamma-api.polymarket.com';
   const ALLOWED_ORDER = ['volume', 'liquidity', 'startDate', 'endDate', 'spread'];
 
+  // --- RSS proxy config ---
+  const RSS_ALLOWED_DOMAINS = new Set([
+    'feeds.bbci.co.uk','www.theguardian.com','feeds.npr.org','news.google.com',
+    'www.aljazeera.com','rss.cnn.com','hnrss.org','feeds.arstechnica.com',
+    'www.theverge.com','www.cnbc.com','feeds.marketwatch.com','www.defenseone.com',
+    'breakingdefense.com','www.bellingcat.com','techcrunch.com','huggingface.co',
+    'www.technologyreview.com','rss.arxiv.org','export.arxiv.org','www.federalreserve.gov',
+    'www.sec.gov','www.whitehouse.gov','www.state.gov','www.defense.gov',
+    'home.treasury.gov','www.justice.gov','tools.cdc.gov','www.fema.gov','www.dhs.gov',
+    'www.thedrive.com','krebsonsecurity.com','finance.yahoo.com','thediplomat.com',
+    'venturebeat.com','foreignpolicy.com','www.ft.com','openai.com',
+    'www.reutersagency.com','feeds.reuters.com','rsshub.app','asia.nikkei.com',
+    'www.cfr.org','www.csis.org','www.politico.com','www.brookings.edu','layoffs.fyi',
+    'www.defensenews.com','www.militarytimes.com','taskandpurpose.com','news.usni.org',
+    'www.oryxspioenkop.com','www.gov.uk','www.foreignaffairs.com','www.atlanticcouncil.org',
+    'www.zdnet.com','www.techmeme.com','www.darkreading.com','www.schneier.com',
+    'rss.politico.com','www.anandtech.com','www.tomshardware.com','www.semianalysis.com',
+    'feed.infoq.com','thenewstack.io','devops.com','dev.to','lobste.rs','changelog.com',
+    'seekingalpha.com','news.crunchbase.com','www.saastr.com','feeds.feedburner.com',
+    'www.producthunt.com','www.axios.com','github.blog','githubnext.com',
+    'mshibanami.github.io','www.engadget.com','news.mit.edu','dev.events',
+    'www.ycombinator.com','a16z.com','review.firstround.com','www.sequoiacap.com',
+    'www.nfx.com','www.aaronsw.com','bothsidesofthetable.com','www.lennysnewsletter.com',
+    'stratechery.com','www.eu-startups.com','tech.eu','sifted.eu','www.techinasia.com',
+    'kr-asia.com','techcabal.com','disrupt-africa.com','lavca.org','contxto.com',
+    'inc42.com','yourstory.com','pitchbook.com','www.cbinsights.com','www.techstars.com',
+    'english.alarabiya.net','www.arabnews.com','www.timesofisrael.com','www.haaretz.com',
+    'www.scmp.com','kyivindependent.com','www.themoscowtimes.com','feeds.24.com',
+    'feeds.capi24.com','www.france24.com','www.euronews.com','www.lemonde.fr','rss.dw.com',
+    'www.africanews.com','www.lasillavacia.com','www.channelnewsasia.com','www.thehindu.com',
+    'news.un.org','www.iaea.org','www.who.int','www.cisa.gov','www.crisisgroup.org',
+    'rusi.org','warontherocks.com','www.aei.org','responsiblestatecraft.org','www.fpri.org',
+    'jamestown.org','www.chathamhouse.org','ecfr.eu','www.gmfus.org','www.wilsoncenter.org',
+    'www.lowyinstitute.org','www.mei.edu','www.stimson.org','www.cnas.org',
+    'carnegieendowment.org','www.rand.org','fas.org','www.armscontrol.org','www.nti.org',
+    'thebulletin.org','www.iss.europa.eu','www.fao.org','worldbank.org','www.imf.org',
+    'news.ycombinator.com','www.coindesk.com','cointelegraph.com',
+    // Japan variant
+    'www3.nhk.or.jp','www.asahi.com','mainichi.jp','www.yomiuri.co.jp','www.sankei.com',
+    'www.jiji.com','www.nikkei.com','jp.reuters.com','www.itmedia.co.jp','rss.itmedia.co.jp',
+    'japan.cnet.com','jp.techcrunch.com','pc.watch.impress.co.jp','www.watch.impress.co.jp',
+    'gigazine.net','ascii.jp','xtech.nikkei.com','ledge.ai','www.publickey1.jp',
+    'www.47news.jp','newsdig.tbs.co.jp','news.tv-asahi.co.jp','www.fnn.jp',
+    'weathernews.jp','www.jma.go.jp','tenki.jp',
+  ]);
+
+  // In-memory RSS cache: feedUrl → { data, status, ts }
+  const rssCache = new Map<string, { data: string; status: number; ts: number }>();
+  const RSS_CACHE_TTL = 5 * 60 * 1000; // 5 min
+  // Dedup: if same feed is already being fetched, share the promise
+  const rssInflight = new Map<string, Promise<{ data: string; status: number }>>();
+
   return {
-    name: 'polymarket-dev',
+    name: 'api-middleware-dev',
     configureServer(server) {
+      // --- RSS proxy handler (with in-memory cache) ---
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/rss-proxy')) return next();
+        try {
+          const url = new URL(req.url, 'http://localhost');
+          const feedUrl = url.searchParams.get('url');
+          if (!feedUrl) { res.statusCode = 400; res.end('{"error":"Missing url"}'); return; }
+          const parsed = new URL(feedUrl);
+          if (!RSS_ALLOWED_DOMAINS.has(parsed.hostname)) {
+            res.statusCode = 403; res.end('{"error":"Domain not allowed"}'); return;
+          }
+
+          // Serve from cache if fresh
+          const cached = rssCache.get(feedUrl);
+          if (cached && Date.now() - cached.ts < RSS_CACHE_TTL) {
+            res.setHeader('Content-Type', 'application/xml');
+            res.setHeader('Cache-Control', 'public, max-age=300');
+            res.setHeader('X-RSS-Cache', 'HIT');
+            res.statusCode = cached.status;
+            res.end(cached.data);
+            return;
+          }
+
+          // Dedup concurrent requests for same feed
+          let pending = rssInflight.get(feedUrl);
+          if (!pending) {
+            const isGoogleNews = feedUrl.includes('news.google.com');
+            pending = (async () => {
+              const controller = new AbortController();
+              const timeout = setTimeout(() => controller.abort(), isGoogleNews ? 8000 : 5000);
+              try {
+                const response = await fetch(feedUrl, {
+                  headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+                    'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8',
+                  },
+                  signal: controller.signal,
+                  redirect: 'follow',
+                });
+                const data = await response.text();
+                return { data, status: response.status };
+              } finally { clearTimeout(timeout); }
+            })();
+            rssInflight.set(feedUrl, pending);
+            pending.finally(() => rssInflight.delete(feedUrl));
+          }
+
+          const result = await pending;
+          rssCache.set(feedUrl, { ...result, ts: Date.now() });
+          res.setHeader('Content-Type', 'application/xml');
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          res.setHeader('X-RSS-Cache', 'MISS');
+          res.statusCode = result.status;
+          res.end(result.data);
+        } catch (err: any) {
+          const isTimeout = err.name === 'AbortError';
+          res.statusCode = isTimeout ? 504 : 502;
+          res.end(JSON.stringify({ error: isTimeout ? 'Feed timeout' : 'Failed to fetch feed' }));
+        }
+      });
+
+      // --- Polymarket handler ---
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith('/api/polymarket')) return next();
 
@@ -198,6 +314,54 @@ function polymarketPlugin(): Plugin {
           res.setHeader('Cache-Control', 'public, max-age=300');
           res.end('[]');
         }
+      });
+    },
+  };
+}
+
+/** Dev-only mirror of api/youtube/embed.js (Vercel Edge Function). */
+function youtubeEmbedPlugin(): Plugin {
+  return {
+    name: 'youtube-embed-dev',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/youtube/embed')) return next();
+        const url = new URL(req.url, 'http://localhost');
+        const videoId = url.searchParams.get('videoId');
+        if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+          res.statusCode = 400;
+          res.end('Missing or invalid videoId');
+          return;
+        }
+        const autoplay = url.searchParams.get('autoplay') === '0' ? '0' : '1';
+        const mute = url.searchParams.get('mute') === '0' ? '0' : '1';
+        const origin = url.searchParams.get('origin') || `http://localhost:${server.config.server.port || 5173}`;
+        const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}#player{width:100%;height:100%}
+#play-overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,0.4)}
+#play-overlay svg{width:72px;height:72px;opacity:0.9}#play-overlay.hidden{display:none}</style></head>
+<body><div id="player"></div>
+<div id="play-overlay"><svg viewBox="0 0 68 48"><path d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55C3.97 2.33 2.27 4.81 1.48 7.74.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z" fill="red"/><path d="M45 24L27 14v20" fill="#fff"/></svg></div>
+<script>
+var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
+var player,overlay=document.getElementById('play-overlay'),started=false;
+function hideOverlay(){overlay.classList.add('hidden')}
+function onYouTubeIframeAPIReady(){
+  player=new YT.Player('player',{videoId:'${videoId}',host:'https://www.youtube-nocookie.com',
+    playerVars:{autoplay:${autoplay},mute:${mute},playsinline:1,rel:0,controls:1,modestbranding:1,enablejsapi:1,origin:${JSON.stringify(origin)},widget_referrer:${JSON.stringify(origin)}},
+    events:{onReady:function(){window.parent.postMessage({type:'yt-ready'},'*');if(${autoplay}===1){player.playVideo()}},
+      onError:function(e){window.parent.postMessage({type:'yt-error',code:e.data},'*')},
+      onStateChange:function(e){window.parent.postMessage({type:'yt-state',state:e.data},'*');if(e.data===1||e.data===3){hideOverlay();started=true}}}});
+}
+overlay.addEventListener('click',function(){if(player&&player.playVideo){player.playVideo();player.unMute();hideOverlay()}});
+setTimeout(function(){if(!started)overlay.classList.remove('hidden')},3000);
+window.addEventListener('message',function(e){if(!player||!player.getPlayerState)return;var m=e.data;if(!m||!m.type)return;
+  switch(m.type){case'play':player.playVideo();break;case'pause':player.pauseVideo();break;case'mute':player.mute();break;case'unmute':player.unMute();break;case'loadVideo':if(m.videoId)player.loadVideoById(m.videoId);break;}});
+</script></body></html>`;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.end(html);
       });
     },
   };
@@ -269,13 +433,15 @@ function youtubeLivePlugin(): Plugin {
   };
 }
 
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   plugins: [
+    apiMiddlewarePlugin(),
     htmlVariantPlugin(),
-    polymarketPlugin(),
+    youtubeEmbedPlugin(),
     youtubeLivePlugin(),
     brotliPrecompressPlugin(),
     VitePWA({
@@ -852,6 +1018,32 @@ export default defineConfig({
             console.log('ADS-B Exchange proxy error:', err.message);
           });
         },
+      },
+      // --- Japan variant data sources (API key free) ---
+      // P2P地震情報 API (JMA earthquakes, tsunami, volcanic)
+      '/api/p2pquake': {
+        target: 'https://api.p2pquake.net',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/p2pquake/, ''),
+      },
+      // 気象庁天気予報 (via tsukumijima wrapper)
+      '/api/jma-weather': {
+        target: 'https://weather.tsukumijima.net',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/jma-weather/, ''),
+      },
+      // 鉄道遅延情報
+      '/api/train-delays': {
+        target: 'https://tetsudo.rti-giken.jp',
+        changeOrigin: true,
+        secure: false,
+        rewrite: () => '/free/delay.json',
+      },
+      // 財務省 国債利回り CSV
+      '/api/mof-jgb': {
+        target: 'https://www.mof.go.jp',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/mof-jgb/, ''),
       },
     },
   },

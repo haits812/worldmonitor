@@ -1,4 +1,5 @@
 import type { Sector, Commodity, MarketSymbol } from '@/types';
+import { SITE_VARIANT } from './variant';
 
 export const SECTORS: Sector[] = [
   { symbol: 'XLK', name: 'Tech' },
@@ -24,7 +25,7 @@ export const COMMODITIES: Commodity[] = [
   { symbol: 'HG=F', name: 'Copper', display: 'COPPER' },
 ];
 
-export const MARKET_SYMBOLS: MarketSymbol[] = [
+const GLOBAL_MARKET_SYMBOLS: MarketSymbol[] = [
   { symbol: '^GSPC', name: 'S&P 500', display: 'SPX' },
   { symbol: '^DJI', name: 'Dow Jones', display: 'DOW' },
   { symbol: '^IXIC', name: 'NASDAQ', display: 'NDX' },
@@ -54,6 +55,35 @@ export const MARKET_SYMBOLS: MarketSymbol[] = [
   { symbol: 'NFLX', name: 'Netflix', display: 'NFLX' },
   { symbol: 'BAC', name: 'BofA', display: 'BAC' },
 ];
+
+const JAPAN_MARKET_SYMBOLS: MarketSymbol[] = [
+  // Japanese indices
+  { symbol: '^N225', name: '日経225', display: 'N225' },
+  { symbol: '^TOPX', name: 'TOPIX', display: 'TOPX' },
+  // FX
+  { symbol: 'JPY=X', name: 'USD/JPY', display: 'USD/JPY' },
+  { symbol: 'EURJPY=X', name: 'EUR/JPY', display: 'EUR/JPY' },
+  // Global reference
+  { symbol: '^GSPC', name: 'S&P 500', display: 'SPX' },
+  { symbol: '^IXIC', name: 'NASDAQ', display: 'NDX' },
+  // Major Japanese companies (US-listed ADR + Tokyo-listed via Yahoo)
+  { symbol: '7203.T', name: 'トヨタ', display: 'Toyota' },
+  { symbol: '6758.T', name: 'ソニー', display: 'Sony' },
+  { symbol: '6861.T', name: 'キーエンス', display: 'Keyence' },
+  { symbol: '9984.T', name: 'ソフトバンクG', display: 'SBG' },
+  { symbol: '6902.T', name: 'デンソー', display: 'Denso' },
+  { symbol: '8306.T', name: '三菱UFJ', display: 'MUFG' },
+  { symbol: '6501.T', name: '日立', display: 'Hitachi' },
+  { symbol: '6367.T', name: 'ダイキン', display: 'Daikin' },
+  { symbol: '9432.T', name: 'NTT', display: 'NTT' },
+  { symbol: '4063.T', name: '信越化学', display: 'ShinEtsu' },
+  { symbol: '7974.T', name: '任天堂', display: 'Nintendo' },
+  { symbol: '8035.T', name: '東京エレクトロン', display: 'TEL' },
+  { symbol: 'NVDA', name: 'NVIDIA', display: 'NVDA' },
+  { symbol: 'AAPL', name: 'Apple', display: 'AAPL' },
+];
+
+export const MARKET_SYMBOLS: MarketSymbol[] = SITE_VARIANT === 'japan' ? JAPAN_MARKET_SYMBOLS : GLOBAL_MARKET_SYMBOLS;
 
 export const CRYPTO_IDS = ['bitcoin', 'ethereum', 'solana'] as const;
 

@@ -1,6 +1,7 @@
 import { Panel } from './Panel';
+import { SITE_VARIANT } from '../config/variant';
 import { fetchLiveVideoId } from '@/services/live-news';
-import { isDesktopRuntime, getRemoteApiBaseUrl } from '@/services/runtime';
+import { isEmbeddedContext, getCloudBridgeBaseUrl } from '@/services/runtime';
 import { t } from '../services/i18n';
 
 // YouTube IFrame Player API types
@@ -49,8 +50,6 @@ interface LiveChannel {
   useFallbackOnly?: boolean; // Skip auto-detection, always use fallback
 }
 
-const SITE_VARIANT = import.meta.env.VITE_VARIANT || 'full';
-
 // Full variant: World news channels (24/7 live streams)
 const FULL_LIVE_CHANNELS: LiveChannel[] = [
   { id: 'bloomberg', name: 'Bloomberg', handle: '@Bloomberg', fallbackVideoId: 'iEpJwprxDdk' },
@@ -71,7 +70,15 @@ const TECH_LIVE_CHANNELS: LiveChannel[] = [
   { id: 'nasa', name: 'NASA TV', handle: '@NASA', fallbackVideoId: 'fO9e9jnhYK8', useFallbackOnly: true },
 ];
 
-const LIVE_CHANNELS = SITE_VARIANT === 'tech' ? TECH_LIVE_CHANNELS : FULL_LIVE_CHANNELS;
+// Japan variant: Japanese news channels
+const JAPAN_LIVE_CHANNELS: LiveChannel[] = [
+  { id: 'ann', name: 'ANN', handle: '@ANNnewsCH', fallbackVideoId: 'coYw-eVU0Ks' },
+  { id: 'ntv', name: '日テレNEWS', handle: '@ntv_news', fallbackVideoId: 'mR0WaC_3bkc' },
+  { id: 'tbs', name: 'TBS NEWS DIG', handle: '@tbsnewsdig', fallbackVideoId: 'A5FqhEuVKfo' },
+  { id: 'tvtokyo', name: 'テレ東BIZ', handle: '@tvtokyobiz', fallbackVideoId: 'dQLSWMfOCbs' },
+];
+
+const LIVE_CHANNELS = SITE_VARIANT === 'japan' ? JAPAN_LIVE_CHANNELS : SITE_VARIANT === 'tech' ? TECH_LIVE_CHANNELS : FULL_LIVE_CHANNELS;
 
 export class LiveNewsPanel extends Panel {
   private static apiPromise: Promise<void> | null = null;
@@ -109,6 +116,14 @@ export class LiveNewsPanel extends Panel {
     this.youtubeOrigin = LiveNewsPanel.resolveYouTubeOrigin();
     this.playerElementId = `live-news-player-${Date.now()}`;
     this.element.classList.add('panel-wide');
+
+    // In embedded context (Electron webview on localhost), skip YouTube IFrame
+    // API entirely and use cloud bridge from the start.  YouTube IFrame API
+    // triggers bot detection (Error 150/153) in Electron webviews.
+    if (isEmbeddedContext()) {
+      this.useDesktopEmbedProxy = true;
+    }
+
     this.createLiveButton();
     this.createMuteButton();
     this.createChannelSwitcher();
@@ -118,7 +133,7 @@ export class LiveNewsPanel extends Panel {
   }
 
   private get embedOrigin(): string {
-    try { return new URL(getRemoteApiBaseUrl()).origin; } catch { return 'https://worldmonitor.app'; }
+    try { return new URL(getCloudBridgeBaseUrl()).origin; } catch { return 'https://worldmonitor.app'; }
   }
 
   private setupBridgeMessageListener(): void {
@@ -467,10 +482,9 @@ export class LiveNewsPanel extends Panel {
 
     this.playerContainer.innerHTML = '';
 
-    // Always use cloud URL for iframe embeds — the local sidecar requires
-    // an Authorization header that iframe src requests cannot carry.
-    const remoteBase = getRemoteApiBaseUrl();
-    const embedUrl = `${remoteBase}${this.buildDesktopEmbedPath(videoId)}`;
+    // Use local embed endpoint — the remote cloud bridge blocks cross-origin
+    // iframe embedding (X-Frame-Options / COEP) in Electron webview context.
+    const embedUrl = this.buildDesktopEmbedPath(videoId);
 
     if (renderToken !== this.desktopEmbedRenderToken) {
       return;
@@ -601,8 +615,8 @@ export class LiveNewsPanel extends Panel {
             return;
           }
 
-          // Desktop-specific last resort: switch to cloud bridge embed.
-          if (errorCode === 153 && isDesktopRuntime()) {
+          // Embedded context last resort: switch to cloud bridge embed.
+          if ((errorCode === 150 || errorCode === 153) && isEmbeddedContext()) {
             this.useDesktopEmbedProxy = true;
             this.destroyPlayer();
             this.ensurePlayerContainer();

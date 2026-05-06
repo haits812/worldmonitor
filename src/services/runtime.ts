@@ -1,7 +1,10 @@
+import { SITE_VARIANT } from '@/config/variant';
+
 const DEFAULT_REMOTE_HOSTS: Record<string, string> = {
   tech: 'https://tech.worldmonitor.app',
   full: 'https://worldmonitor.app',
   world: 'https://worldmonitor.app',
+  japan: 'https://worldmonitor.app',
 };
 
 const DEFAULT_LOCAL_API_BASE = 'http://127.0.0.1:46123';
@@ -62,6 +65,14 @@ export function isDesktopRuntime(): boolean {
   });
 }
 
+/** Desktop (Tauri) OR Electron webview (localhost). Use for YouTube embed strategy only. */
+export function isEmbeddedContext(): boolean {
+  if (isDesktopRuntime()) return true;
+  if (typeof window === 'undefined') return false;
+  const host = window.location?.host ?? '';
+  return host.startsWith('localhost:') || host.startsWith('127.0.0.1:');
+}
+
 export function getApiBaseUrl(): string {
   if (!isDesktopRuntime()) {
     return '';
@@ -81,8 +92,20 @@ export function getRemoteApiBaseUrl(): string {
     return normalizeBaseUrl(configuredRemoteBase);
   }
 
-  const variant = import.meta.env.VITE_VARIANT || 'full';
-  return DEFAULT_REMOTE_HOSTS[variant] ?? DEFAULT_REMOTE_HOSTS.full ?? 'https://worldmonitor.app';
+  return DEFAULT_REMOTE_HOSTS[SITE_VARIANT] ?? DEFAULT_REMOTE_HOSTS.full ?? 'https://worldmonitor.app';
+}
+
+/**
+ * Base URL for cloud bridge services (YouTube embed proxy etc.).
+ * Always uses main domain regardless of SITE_VARIANT — the embed API lives
+ * on the primary host and SITE_VARIANT may be stale in embedded contexts.
+ */
+export function getCloudBridgeBaseUrl(): string {
+  const configuredRemoteBase = import.meta.env.VITE_TAURI_REMOTE_API_BASE_URL;
+  if (configuredRemoteBase) {
+    return normalizeBaseUrl(configuredRemoteBase);
+  }
+  return 'https://worldmonitor.app';
 }
 
 export function toRuntimeUrl(path: string): string {

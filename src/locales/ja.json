@@ -95,6 +95,7 @@
     "liveNews": "ライブニュース",
     "markets": "市場",
     "map": "グローバル情勢",
+    "japanMap": "日本情勢",
     "techMap": "グローバルテック",
     "techHubs": "注目テックハブ",
     "status": "システム状態",
@@ -151,7 +152,9 @@
     "techReadiness": "テック準備度指数",
     "gccInvestments": "GCC投資",
     "geoHubs": "地政学ハブ",
-    "liveWebcams": "ライブカメラ"
+    "liveWebcams": "ライブカメラ",
+    "jmaWeather": "天気予報",
+    "trainDelays": "鉄道運行"
   },
   "modals": {
     "search": {
